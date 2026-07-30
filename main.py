@@ -4,56 +4,57 @@ import requests
 
 app = Flask(__name__)
 
+# Your TomTom API Key added directly to the code
+TOMTOM_API_KEY = "5qRAkVdQf6XLcqR95uTrJCzI5DAsyDvU"
+
 @app.route('/scan', methods=['GET'])
 def scan_businesses():
-    city = request.args.get('city', 'Dallas')
+    city = request.args.get('city', 'London')
     industry = request.args.get('industry', 'plumber')
     
-    # Switched to the ultra-reliable French mirror server to bypass the network error
-    overpass_url = "https://openstreetmap.fr"
-    
-    overpass_query = f"""
-    [out:json][timeout:30];
-    area[name="{city}"]->.searchArea;
-    (
-      node["amenity"](area.searchArea);
-      way["amenity"](area.searchArea);
-      node["shop"](area.searchArea);
-      way["shop"](area.searchArea);
-      node["craft"](area.searchArea);
-      way["craft"](area.searchArea);
-    );
-    out body;
-    """
-    
+    # 1. Search for the city coordinates first
+    geocode_url = f"https://tomtom.com{city}.json?key={TOMTOM_API_KEY}"
     try:
-        response = requests.post(overpass_url, data={'data': overpass_query}, timeout=25)
-        if response.status_code != 200:
-            return jsonify({"error": f"Map server returned status {response.status_code}"}), 500
+        geo_res = requests.get(geocode_url, timeout=10)
+        if geo_res.status_code != 200:
+            return jsonify({"error": "Failed to locate city coordinates"}), 500
+        
+        geo_data = geo_res.json()
+        if not geo_data.get('results'):
+            return jsonify({"error": f"City '{city}' not found"}), 404
             
-        data = response.json()
+        position = geo_data['results'][0]['position']
+        lat = position['lat']
+        lon = position['lon']
+        
+        # 2. Search for local businesses around those coordinates
+        search_url = f"https://tomtom.com{industry}.json?key={TOMTOM_API_KEY}&lat={lat}&lon={lon}&radius=10000&limit=30"
+        search_res = requests.get(search_url, timeout=10)
+        
+        if search_res.status_code != 200:
+            return jsonify({"error": f"TomTom API returned status {search_res.status_code}"}), 500
+            
+        data = search_res.json()
         leads = []
         
-        for element in data.get('elements', []):
-            tags = element.get('tags', {})
-            name = tags.get('name')
+        for result in data.get('results', []):
+            poi = result.get('poi', {})
+            address = result.get('address', {})
             
-            amenity = tags.get('amenity', '').lower()
-            shop = tags.get('shop', '').lower()
-            craft = tags.get('craft', '').lower()
+            name = poi.get('name', 'Unknown Business')
+            phone = poi.get('phone', 'No Phone')
+            website = poi.get('url') # TomTom pulls verified corporate URLs
             
-            if name and (industry.lower() in amenity or industry.lower() in shop or industry.lower() in craft):
-                website = tags.get('website') or tags.get('contact:website')
-                
-                if not website:
-                    leads.append({
-                        "name": name,
-                        "phone": tags.get('phone') or tags.get('contact:phone') or "No Phone",
-                        "address": tags.get('addr:street', 'No Street listed'),
-                        "city": city,
-                        "industry": industry
-                    })
-                    
+            # If the business has NO website listed, it's a perfect lead
+            if not website:
+                leads.append({
+                    "name": name,
+                    "phone": phone,
+                    "address": address.get('freeformAddress', 'No Address listed'),
+                    "city": city,
+                    "industry": industry
+                })
+                        
         return jsonify({"leads": leads, "total_found_without_website": len(leads)})
         
     except Exception as e:
