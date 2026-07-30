@@ -4,20 +4,20 @@ import requests
 
 app = Flask(__name__)
 
-# Your TomTom API Key added directly to the code
-TOMTOM_API_KEY = "5qRAkVdQf6XLcqR95uTrJCzI5DAsyDvU"
-
 @app.route('/scan', methods=['GET'])
 def scan_businesses():
     city = request.args.get('city', 'London')
     industry = request.args.get('industry', 'plumber')
     
-    # 1. Search for the city coordinates first
-    geocode_url = f"https://tomtom.com{city}.json?key={TOMTOM_API_KEY}"
+    # Your verified TomTom key injected directly into the script execution
+    api_key = "5qRAkVdQf6XLcqR95uTrJCzI5DAsyDvU"
+    
+    geocode_url = f"https://tomtom.com{city}.json?key={api_key}"
+    
     try:
         geo_res = requests.get(geocode_url, timeout=10)
         if geo_res.status_code != 200:
-            return jsonify({"error": "Failed to locate city coordinates"}), 500
+            return jsonify({"error": f"Failed to locate city coordinates, status: {geo_res.status_code}"}), 500
         
         geo_data = geo_res.json()
         if not geo_data.get('results'):
@@ -27,8 +27,7 @@ def scan_businesses():
         lat = position['lat']
         lon = position['lon']
         
-        # 2. Search for local businesses around those coordinates
-        search_url = f"https://tomtom.com{industry}.json?key={TOMTOM_API_KEY}&lat={lat}&lon={lon}&radius=10000&limit=30"
+        search_url = f"https://tomtom.com{industry}.json?key={api_key}&lat={lat}&lon={lon}&radius=10000&limit=30"
         search_res = requests.get(search_url, timeout=10)
         
         if search_res.status_code != 200:
@@ -43,9 +42,8 @@ def scan_businesses():
             
             name = poi.get('name', 'Unknown Business')
             phone = poi.get('phone', 'No Phone')
-            website = poi.get('url') # TomTom pulls verified corporate URLs
+            website = poi.get('url') 
             
-            # If the business has NO website listed, it's a perfect lead
             if not website:
                 leads.append({
                     "name": name,
