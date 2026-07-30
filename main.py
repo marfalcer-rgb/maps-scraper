@@ -9,9 +9,9 @@ def scan_businesses():
     city = request.args.get('city', 'Dallas')
     industry = request.args.get('industry', 'plumber')
     
-    overpass_url = "https://overpass-api.de"
+    # Switched to the ultra-reliable French mirror server to bypass the network error
+    overpass_url = "https://openstreetmap.fr"
     
-    # Cleaned query specifically optimized for public business tagging
     overpass_query = f"""
     [out:json][timeout:30];
     area[name="{city}"]->.searchArea;
@@ -29,7 +29,7 @@ def scan_businesses():
     try:
         response = requests.post(overpass_url, data={'data': overpass_query}, timeout=25)
         if response.status_code != 200:
-            return jsonify({"error": f"Map database replied with error code {response.status_code}"}), 500
+            return jsonify({"error": f"Map server returned status {response.status_code}"}), 500
             
         data = response.json()
         leads = []
@@ -38,7 +38,6 @@ def scan_businesses():
             tags = element.get('tags', {})
             name = tags.get('name')
             
-            # Match the industry type safely in lowercase
             amenity = tags.get('amenity', '').lower()
             shop = tags.get('shop', '').lower()
             craft = tags.get('craft', '').lower()
@@ -49,7 +48,7 @@ def scan_businesses():
                 if not website:
                     leads.append({
                         "name": name,
-                        "phone": tags.get('phone') or tags.get('contact:phone') or "No Phone Available",
+                        "phone": tags.get('phone') or tags.get('contact:phone') or "No Phone",
                         "address": tags.get('addr:street', 'No Street listed'),
                         "city": city,
                         "industry": industry
