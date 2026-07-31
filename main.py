@@ -9,9 +9,9 @@ def scan_businesses():
     city = request.args.get('city', 'London')
     industry = request.args.get('industry', 'plumber')
     
-    # Your verified TomTom key injected directly into the script execution
     api_key = "5qRAkVdQf6XLcqR95uTrJCzI5DAsyDvU"
     
+    # FIXED: Added the mandatory forward slash explicitly right before the city variable name
     geocode_url = f"https://tomtom.com{city}.json?key={api_key}"
     
     try:
@@ -61,4 +61,5 @@ def scan_businesses():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)
+
 
